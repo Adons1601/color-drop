@@ -120,6 +120,77 @@ button.primary:hover{
 }
 
 /* COLOR_DROP_V5 */
+
+/* COLOR DROP 7.0 */
+body.theme-classic{
+ background:linear-gradient(145deg,#e8f2ff,#b9d5ed);
+ color:#172538;
+}
+body.theme-classic p{color:#405875}
+body.theme-classic .panel{
+ background:linear-gradient(145deg,#ffffff,#dcecff);
+ border:1px solid #a8c7e5;
+}
+body.theme-classic .tube{
+ background:linear-gradient(90deg,#d7e6f5,#b8cfe5);
+ border-color:#45617f;
+}
+body.theme-classic .info span{background:#c7dced}
+body.theme-classic button{background:#45617f;color:white}
+body.theme-classic button.primary{background:#168c70;color:white}
+
+body.theme-neon{
+ background:radial-gradient(circle at top,#40166a,#090d20 70%);
+ color:#fff;
+}
+body.theme-neon h1,body.theme-neon h2{
+ color:#ff62e8;
+ text-shadow:0 0 14px #ff62e8;
+}
+body.theme-neon .panel{
+ background:linear-gradient(145deg,#21123e,#111a36);
+ border:1px solid #a84cff;
+ box-shadow:0 0 22px #9c36ff55;
+}
+body.theme-neon .tube{
+ background:#17102d;
+ border-color:#55f6ff;
+ box-shadow:0 0 12px #55f6ff55;
+}
+body.theme-neon .tube.selected{
+ border-color:#ff62e8;
+ box-shadow:0 0 22px #ff62e8;
+}
+body.theme-neon button{background:#45236c;color:white}
+body.theme-neon button.primary{
+ background:#ff62e8;color:#210d36;
+}
+
+#themeButton{min-width:180px}
+.particle{
+ position:fixed;width:9px;height:9px;border-radius:50%;
+ pointer-events:none;z-index:9999;
+ animation:particleFly .65s ease-out forwards;
+}
+@keyframes particleFly{
+ to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}
+}
+.confetti{
+ position:fixed;top:-15px;width:9px;height:14px;
+ pointer-events:none;z-index:10000;
+ animation:confettiFall 2.4s linear forwards;
+}
+@keyframes confettiFall{
+ to{transform:translate(var(--drift),105vh) rotate(800deg);opacity:.2}
+}
+#earnedStars.celebrating{
+ animation:starCelebrate .8s ease-in-out 3;
+}
+@keyframes starCelebrate{
+ 0%,100%{transform:scale(1)}
+ 50%{transform:scale(1.35);filter:brightness(1.8)}
+}
+
 </style>
 </head>
 <body>
@@ -146,6 +217,8 @@ button.primary:hover{
  <button onclick="showLeaderboard()">🏆 LEADERBOARD</button>
  <button onclick="changePlayerName()">👤 GANTI NAMA</button>
  <button onclick="daily()">🎁 HADIAH HARIAN</button>
+ <br>
+ <button id="themeButton" onclick="cycleTheme()">🎨 Tema: Gelap</button>
  <br>
  <button onclick="toggleMusic()" id="musicHome">🔇 Musik OFF</button>
  <p class="small">Color Drop Puzzle • Versi 2.0</p>
@@ -197,7 +270,7 @@ button.primary:hover{
  </div>
  <div id="winArea" class="hidden">
   <h2>🎉 LEVEL SELESAI!</h2>
-  <p>Hebat! Kamu mendapatkan 10 koin.</p>
+  <p>Hadiah dasar 10 koin ditambah bonus berdasarkan bintang.</p>
   <div id="earnedStars">⭐⭐⭐</div>
   <p id="starMessage">Bintang level berhasil diperoleh!</p>
   <button class="primary" onclick="nextLevel()">LEVEL BERIKUTNYA ➜</button>
@@ -544,6 +617,7 @@ function tap(i){
   selected=-1;
   sound(650,.12);
   render();
+  spawnParticles(document.querySelectorAll(".tube")[i]);
 
   if(checkWin()){
    completed=true;
@@ -552,7 +626,8 @@ function tap(i){
    levelStars[level]=Math.max(previous,earned);
    totalStars=Object.values(levelStars).reduce((a,b)=>a+(+b||0),0);
    localStorage.levelStars=JSON.stringify(levelStars);
-   coins+=10;
+   const bonusCoins=earned*5;
+   coins+=10+bonusCoins;
    unlocked=Math.max(unlocked,level+1);
    save();
 
@@ -562,8 +637,9 @@ function tap(i){
     "Kamu mendapat "+earned+" bintang! Rekor level: "+levelStars[level];
    recordScore(earned);
 
+   celebrateWin();
    sound(800,.3);
-   msg("Hebat! Level selesai. +10 koin!");
+   msg("Hebat! Hadiah 10 koin + bonus "+bonusCoins+" koin!");
    document.getElementById("winArea").classList.remove("hidden");
   }
  }else{
@@ -652,6 +728,63 @@ function msg(t){
 
 document.addEventListener("visibilitychange",syncMusic);
 
+
+function applyTheme(){
+ const themes=["dark","classic","neon"];
+ const names={dark:"Gelap",classic:"Klasik",neon:"Neon"};
+ let theme=localStorage.colorDropTheme||"dark";
+ if(!themes.includes(theme))theme="dark";
+ document.body.classList.remove("theme-classic","theme-neon");
+ if(theme!=="dark")document.body.classList.add("theme-"+theme);
+ const button=document.getElementById("themeButton");
+ if(button)button.textContent="🎨 Tema: "+names[theme];
+}
+
+function cycleTheme(){
+ const themes=["dark","classic","neon"];
+ let current=localStorage.colorDropTheme||"dark";
+ let index=themes.indexOf(current);
+ localStorage.colorDropTheme=themes[(index+1)%themes.length];
+ applyTheme();
+ sound(600,.1);
+}
+
+function spawnParticles(target){
+ if(!target)return;
+ const rect=target.getBoundingClientRect();
+ const colors=["#ff657a","#58c7ff","#ffd166","#9b8cff","#65d6a6","#ff9f50"];
+ for(let i=0;i<12;i++){
+  const particle=document.createElement("span");
+  particle.className="particle";
+  particle.style.left=(rect.left+rect.width/2)+"px";
+  particle.style.top=(rect.top+rect.height/2)+"px";
+  particle.style.background=colors[i%colors.length];
+  particle.style.setProperty("--dx",(Math.random()*100-50)+"px");
+  particle.style.setProperty("--dy",(Math.random()*-100-15)+"px");
+  document.body.appendChild(particle);
+  setTimeout(()=>particle.remove(),700);
+ }
+}
+
+function celebrateWin(){
+ for(let i=0;i<65;i++){
+  const piece=document.createElement("span");
+  piece.className="confetti";
+  piece.style.left=(Math.random()*100)+"vw";
+  piece.style.background=["#ff657a","#58c7ff","#ffd166","#9b8cff","#65d6a6"][i%5];
+  piece.style.setProperty("--drift",(Math.random()*160-80)+"px");
+  piece.style.animationDelay=(Math.random()*.7)+"s";
+  document.body.appendChild(piece);
+  setTimeout(()=>piece.remove(),3300);
+ }
+ const stars=document.getElementById("earnedStars");
+ stars.classList.remove("celebrating");
+ void stars.offsetWidth;
+ stars.classList.add("celebrating");
+ setTimeout(()=>stars.classList.remove("celebrating"),2500);
+}
+
+applyTheme();
 updateInfo();
 updateMusicButtons();
 showHome();
