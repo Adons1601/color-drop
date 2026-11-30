@@ -1,0 +1,401 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Color Drop Puzzle</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:18px;background:#101827;color:white;
+ font-family:Arial,sans-serif;text-align:center
+}
+h1{color:#75e0c1;font-size:30px}
+h2{color:#75e0c1}
+p{color:#b9c9dc}
+.panel{
+ max-width:500px;margin:20px auto;padding:20px;
+ background:#1b293b;border-radius:20px
+}
+.info{display:flex;justify-content:space-around;gap:8px;flex-wrap:wrap;margin:18px 0}
+.info span{background:#263951;padding:10px;border-radius:10px}
+#board{
+ display:flex;justify-content:center;align-items:flex-end;
+ gap:12px;flex-wrap:wrap;min-height:220px;margin:25px auto
+}
+.tube{
+ width:55px;height:175px;border:3px solid #b5c9df;
+ border-top:0;border-radius:0 0 20px 20px;
+ display:flex;flex-direction:column-reverse;padding:3px;
+ cursor:pointer;background:#1b293b;
+ transition:transform .2s,border-color .2s
+}
+.tube.selected{border-color:#75e0c1;transform:translateY(-10px)}
+.ball{
+ height:25%;flex-shrink:0;border-radius:50%;margin:1px;
+ box-shadow:inset -4px -4px 6px #0004,inset 3px 3px 5px #fff5;
+ animation:pop .22s ease-out
+}
+@keyframes pop{
+ from{transform:scale(.5);opacity:.3}
+ to{transform:scale(1);opacity:1}
+}
+button{
+ border:0;border-radius:12px;padding:13px;margin:5px;
+ background:#31445d;color:white;font-weight:bold;
+ cursor:pointer;font-size:14px
+}
+button:active{transform:scale(.96)}
+.primary{background:#75e0c1;color:#10231f}
+.level-btn{width:55px;height:48px}
+.locked{opacity:.35}
+#message{color:#aabbd0;min-height:25px;margin:15px}
+.hidden{display:none!important}
+.actions{display:flex;justify-content:center;flex-wrap:wrap}
+.small{font-size:12px;color:#91a5bd}
+</style>
+</head>
+<body>
+
+<h1>🟣 COLOR DROP</h1>
+<p>Susun bola dengan warna yang sama!</p>
+
+<div class="info">
+ <span>Level: <b id="level">1</b></span>
+ <span>Langkah: <b id="moves">0</b></span>
+ <span>🪙 <b id="coins">0</b></span>
+</div>
+
+<!-- MENU UTAMA -->
+<section id="home" class="panel">
+ <h2>Selamat Datang!</h2>
+ <p>Uji kemampuanmu menyusun warna.</p>
+ <button class="primary" onclick="playGame()">▶ MULAI BERMAIN</button>
+ <br>
+ <button onclick="showLevels()">🎯 PILIH LEVEL</button>
+ <button onclick="daily()">🎁 HADIAH HARIAN</button>
+ <br>
+ <button onclick="toggleMusic()" id="musicHome">🔇 Musik OFF</button>
+ <p class="small">Color Drop Puzzle • Versi 2.0</p>
+</section>
+
+<!-- PILIHAN LEVEL -->
+<section id="levels" class="panel hidden">
+ <h2>Pilih Level</h2>
+ <p>Level yang sudah terbuka bisa dimainkan.</p>
+ <div id="levelList"></div>
+ <button onclick="showHome()">⬅ Kembali</button>
+</section>
+
+<!-- AREA PERMAINAN -->
+<section id="game" class="hidden">
+ <div id="board"></div>
+ <div id="message">Pilih tabung asal lalu tabung tujuan.</div>
+
+ <div class="actions">
+  <button onclick="undo()">↶ Undo</button>
+  <button onclick="restart()">↻ Ulangi</button>
+  <button onclick="hint()">💡 Bantuan (20)</button>
+ </div>
+ <div class="actions">
+  <button onclick="showHome()">🏠 Menu</button>
+  <button onclick="toggleMusic()" id="musicGame">🔇 Musik OFF</button>
+  <button onclick="watchAd()">▶ Tonton iklan</button>
+ </div>
+ <div id="winArea" class="hidden">
+  <h2>🎉 LEVEL SELESAI!</h2>
+  <p>Hebat! Kamu mendapatkan 10 koin.</p>
+  <button class="primary" onclick="nextLevel()">LEVEL BERIKUTNYA ➜</button>
+ </div>
+</section>
+
+<script>
+const colors=[
+ "#ff657a","#58c7ff","#ffd166",
+ "#9b8cff","#65d6a6","#ff9f50"
+];
+
+let level=+(localStorage.level||1);
+let unlocked=+(localStorage.unlocked||1);
+let coins=+(localStorage.coins||0);
+let moves=0;
+let tubes=[];
+let selected=-1;
+let history=[];
+let completed=false;
+
+let audioContext=null;
+let musicOn=false;
+let musicTimer=null;
+let musicStep=0;
+
+function save(){
+ localStorage.level=level;
+ localStorage.unlocked=unlocked;
+ localStorage.coins=coins;
+ updateInfo();
+}
+
+function updateInfo(){
+ document.getElementById("level").textContent=level;
+ document.getElementById("moves").textContent=moves;
+ document.getElementById("coins").textContent=coins;
+}
+
+function sound(freq=500,duration=.1){
+ try{
+  audioContext=audioContext||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioContext.state==="suspended")audioContext.resume();
+  const osc=audioContext.createOscillator();
+  const gain=audioContext.createGain();
+  osc.frequency.value=freq;
+  osc.type="sine";
+  gain.gain.setValueAtTime(.08,audioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+duration);
+  osc.connect(gain);
+  gain.connect(audioContext.destination);
+  osc.start();
+  osc.stop(audioContext.currentTime+duration);
+ }catch(e){}
+}
+
+function toggleMusic(){
+ musicOn=!musicOn;
+ if(musicOn){
+  musicStep=0;
+  musicTimer=setInterval(()=>{
+   const notes=[392,494,587,494,440,523,659,523];
+   sound(notes[musicStep%notes.length],.18);
+   musicStep++;
+  },450);
+ }else{
+  clearInterval(musicTimer);
+  musicTimer=null;
+ }
+ updateMusicButtons();
+}
+
+function updateMusicButtons(){
+ const label=musicOn?"🎵 Musik ON":"🔇 Musik OFF";
+ document.getElementById("musicHome").textContent=label;
+ document.getElementById("musicGame").textContent=label;
+}
+
+function showHome(){
+ hideScreens();
+ document.getElementById("home").classList.remove("hidden");
+}
+
+function showLevels(){
+ hideScreens();
+ document.getElementById("levels").classList.remove("hidden");
+ renderLevels();
+}
+
+function hideScreens(){
+ ["home","levels","game"].forEach(id=>{
+  document.getElementById(id).classList.add("hidden");
+ });
+}
+
+function renderLevels(){
+ const list=document.getElementById("levelList");
+ list.innerHTML="";
+ for(let i=1;i<=30;i++){
+  const btn=document.createElement("button");
+  btn.className="level-btn"+(i>unlocked?" locked":"");
+  btn.textContent=i>unlocked?"🔒":i;
+  btn.disabled=i>unlocked;
+  btn.onclick=()=>{
+   level=i;
+   playGame();
+  };
+  list.appendChild(btn);
+ }
+}
+
+function playGame(){
+ hideScreens();
+ document.getElementById("game").classList.remove("hidden");
+ start();
+}
+
+function start(){
+ let count=Math.min(3+Math.floor((level-1)/3),6);
+ let balls=[];
+ for(let c=0;c<count;c++){
+  for(let i=0;i<4;i++)balls.push(c);
+ }
+
+ // Acak dengan gerakan legal dari kondisi selesai.
+ // Ini menjaga puzzle tetap dapat diselesaikan.
+ tubes=[];
+ for(let i=0;i<count;i++)tubes.push([0,0,0,0]);
+ tubes=[];
+ for(let i=0;i<count;i++)tubes.push([c=i]);
+ // Bangun ulang tabung yang benar.
+ tubes=[];
+ for(let i=0;i<count;i++)tubes.push(Array(4).fill(i));
+ tubes.push([],[]);
+
+ // Acak menggunakan gerakan legal.
+ for(let n=0;n<Math.max(15,count*12);n++){
+  const from=Math.floor(Math.random()*count);
+  const to=Math.floor(Math.random()*(count+2));
+  if(from!==to&&tubes[from].length&&tubes[to].length<4&&
+    (!tubes[to].length||tubes[to][tubes[to].length-1]===tubes[from][tubes[from].length-1])){
+   tubes[to].push(tubes[from].pop());
+  }
+ }
+
+ moves=0;
+ selected=-1;
+ history=[];
+ completed=false;
+ document.getElementById("winArea").classList.add("hidden");
+ msg("Pilih tabung asal lalu tabung tujuan.");
+ render();
+}
+
+function render(){
+ const board=document.getElementById("board");
+ board.innerHTML="";
+
+ tubes.forEach((tube,i)=>{
+  const el=document.createElement("div");
+  el.className="tube"+(selected===i?" selected":"");
+  el.onclick=()=>tap(i);
+
+  tube.forEach(c=>{
+   const ball=document.createElement("div");
+   ball.className="ball";
+   ball.style.background=colors[c];
+   el.appendChild(ball);
+  });
+
+  board.appendChild(el);
+ });
+ updateInfo();
+}
+
+function tap(i){
+ if(completed)return;
+
+ if(selected===-1){
+  if(tubes[i].length){
+   selected=i;
+   sound(420);
+   render();
+  }
+  return;
+ }
+
+ if(selected===i){
+  selected=-1;
+  render();
+  return;
+ }
+
+ const from=tubes[selected];
+ const to=tubes[i];
+
+ if(from.length&&to.length<4&&
+   (!to.length||to[to.length-1]===from[from.length-1])){
+  history.push(JSON.stringify(tubes));
+  to.push(from.pop());
+  moves++;
+  selected=-1;
+  sound(650,.12);
+  render();
+
+  if(checkWin()){
+   completed=true;
+   coins+=10;
+   unlocked=Math.max(unlocked,level+1);
+   save();
+   sound(800,.3);
+   msg("Hebat! Level selesai. +10 koin!");
+   document.getElementById("winArea").classList.remove("hidden");
+  }
+ }else{
+  sound(180,.1);
+  selected=tubes[i].length?i:-1;
+  render();
+ }
+}
+
+function checkWin(){
+ return tubes.every(t=>
+  !t.length||(t.length===4&&t.every(x=>x===t[0]))
+ );
+}
+
+function undo(){
+ if(completed)return msg("Level sudah selesai.");
+ if(!history.length)return msg("Belum ada langkah untuk dibatalkan.");
+ tubes=JSON.parse(history.pop());
+ moves=Math.max(0,moves-1);
+ selected=-1;
+ sound(350);
+ render();
+}
+
+function restart(){
+ start();
+ sound(300);
+ msg("Permainan dimulai ulang.");
+}
+
+function hint(){
+ if(completed)return;
+ if(coins<20)return msg("Koin tidak cukup.");
+
+ for(let i=0;i<tubes.length;i++){
+  for(let j=0;j<tubes.length;j++){
+   if(i!==j&&tubes[i].length&&tubes[j].length<4&&
+    (!tubes[j].length||
+    tubes[j][tubes[j].length-1]===tubes[i][tubes[i].length-1])){
+    coins-=20;
+    selected=i;
+    render();
+    sound(700);
+    return msg("Tabung asal disorot. Cari tabung tujuan yang cocok.");
+   }
+  }
+ }
+ msg("Tidak ada petunjuk tersedia.");
+}
+
+function daily(){
+ const today=new Date().toDateString();
+ if(localStorage.daily===today)return msg("Hadiah hari ini sudah diambil.");
+ localStorage.daily=today;
+ coins+=25;
+ save();
+ sound(750);
+ msg("+25 koin hadiah harian!");
+}
+
+function nextLevel(){
+ if(!completed)return msg("Selesaikan level ini terlebih dahulu.");
+ level++;
+ save();
+ playGame();
+}
+
+function watchAd(){
+ msg("Iklan belum dipasang. AdMob akan ditambahkan pada tahap monetisasi.");
+}
+
+function msg(t){
+ document.getElementById("message").textContent=t;
+}
+
+updateInfo();
+updateMusicButtons();
+showHome();
+</script>
+</body>
+</html>

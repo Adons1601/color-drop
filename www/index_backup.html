@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Color Drop Puzzle</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif;text-align:center;padding:20px}
+h1{color:#75e0c1}
+.info{display:flex;justify-content:space-around;margin:20px}
+#board{display:flex;justify-content:center;align-items:flex-end;gap:12px;flex-wrap:wrap;min-height:220px;margin:20px auto}
+.tube{width:55px;height:175px;border:3px solid #b5c9df;border-top:0;border-radius:0 0 20px 20px;display:flex;flex-direction:column-reverse;padding:3px;cursor:pointer;background:#1b293b}
+.tube.selected{border-color:#75e0c1;transform:translateY(-10px)}
+.ball{height:25%;border-radius:50%;margin:1px;box-shadow:inset -4px -4px 6px #0004,inset 3px 3px 5px #fff5}
+button{border:0;border-radius:12px;padding:13px;margin:5px;background:#31445d;color:white;font-weight:bold}
+.primary{background:#75e0c1;color:#10231f}
+#message{color:#aabbd0;min-height:25px;margin:15px}
+</style>
+</head>
+<body>
+<h1>🟣 COLOR DROP</h1>
+<p>Susun bola dengan warna yang sama!</p>
+<div class="info">
+<span>Level: <b id="level">1</b></span>
+<span>Langkah: <b id="moves">0</b></span>
+<span>🪙 <b id="coins">0</b></span>
+</div>
+<div id="board"></div>
+<div id="message">Pilih tabung asal lalu tabung tujuan.</div>
+<button onclick="undo()">↶ Undo</button>
+<button onclick="restart()">↻ Ulangi</button>
+<button onclick="hint()">💡 Bantuan (20 koin)</button>
+<button onclick="daily()">🎁 Hadiah harian</button>
+<button onclick="nextLevel()" class="primary">Level berikutnya</button>
+<button onclick="watchAd()">▶ Tonton iklan</button>
+
+<script>
+const colors=["#ff657a","#58c7ff","#ffd166","#9b8cff","#65d6a6","#ff9f50"];
+let level=1,coins=+(localStorage.coins||0),moves=0;
+let tubes=[],selected=-1,history=[];
+
+function save(){
+ localStorage.coins=coins;
+ localStorage.level=level;
+ document.getElementById("coins").textContent=coins;
+ document.getElementById("level").textContent=level;
+ document.getElementById("moves").textContent=moves;
+}
+function start(){
+ let count=Math.min(3+Math.floor((level-1)/3),6);
+ let balls=[];
+ for(let c=0;c<count;c++)for(let i=0;i<4;i++)balls.push(c);
+ for(let i=balls.length-1;i>0;i--){
+  let j=Math.floor(Math.random()*(i+1));
+  [balls[i],balls[j]]=[balls[j],balls[i]];
+ }
+ tubes=[];
+ for(let i=0;i<count;i++)tubes.push(balls.slice(i*4,i*4+4));
+ tubes.push([],[]);
+ moves=0;selected=-1;history=[];
+ render();
+}
+function render(){
+ const board=document.getElementById("board");
+ board.innerHTML="";
+ tubes.forEach((tube,i)=>{
+  const el=document.createElement("div");
+  el.className="tube"+(selected===i?" selected":"");
+  el.onclick=()=>tap(i);
+  tube.forEach(c=>{
+   const ball=document.createElement("div");
+   ball.className="ball";
+   ball.style.background=colors[c];
+   el.appendChild(ball);
+  });
+  board.appendChild(el);
+ });
+ save();
+}
+function tap(i){
+ if(selected===-1){
+  if(tubes[i].length){selected=i;render();}
+  return;
+ }
+ if(selected===i){selected=-1;render();return;}
+ const from=tubes[selected],to=tubes[i];
+ if(from.length && to.length<4 &&
+   (!to.length||to[to.length-1]===from[from.length-1])){
+  history.push(JSON.stringify(tubes));
+  to.push(from.pop());moves++;
+  selected=-1;render();
+  if(tubes.every(t=>!t.length||(t.length===4&&t.every(x=>x===t[0])))){
+   coins+=10;save();
+   document.getElementById("message").textContent="Hebat! Level selesai. +10 koin!";
+  }
+ }else{
+  selected=tubes[i].length?i:-1;render();
+ }
+}
+function undo(){
+ if(!history.length)return msg("Belum ada langkah untuk dibatalkan.");
+ tubes=JSON.parse(history.pop());moves=Math.max(0,moves-1);selected=-1;render();
+}
+function restart(){start();msg("Permainan dimulai ulang.");}
+function hint(){
+ if(coins<20)return msg("Koin tidak cukup.");
+ for(let i=0;i<tubes.length;i++){
+  for(let j=0;j<tubes.length;j++){
+   if(i!==j&&tubes[i].length&&tubes[j].length<4&&
+    (!tubes[j].length||tubes[j].at(-1)===tubes[i].at(-1))){
+    coins-=20;selected=i;render();
+    return msg("Tabung asal disorot. Cari tabung tujuan yang cocok.");
+   }
+  }
+ }
+ msg("Tidak ada petunjuk tersedia.");
+}
+function daily(){
+ const today=new Date().toDateString();
+ if(localStorage.daily===today)return msg("Hadiah hari ini sudah diambil.");
+ localStorage.daily=today;coins+=25;save();msg("+25 koin hadiah harian!");
+}
+function nextLevel(){level++;start();msg("Selamat datang di level "+level);}
+function watchAd(){msg("Iklan belum dipasang. Fitur AdMob akan kita sambungkan setelah game berjalan.");}
+function msg(t){document.getElementById("message").textContent=t;}
+start();
+</script>
+</body>
+</html>
