@@ -232,7 +232,7 @@ let history=[];
 let completed=false;
 
 let audioContext=null;
-let musicOn=false;
+let musicOn=localStorage.musicOn==="1";
 let musicTimer=null;
 let musicStep=0;
 
@@ -271,18 +271,43 @@ function sound(freq=500,duration=.1){
 
 function toggleMusic(){
  musicOn=!musicOn;
- if(musicOn){
-  musicStep=0;
-  musicTimer=setInterval(()=>{
-   const notes=[392,494,587,494,440,523,659,523];
-   sound(notes[musicStep%notes.length],.18);
-   musicStep++;
-  },450);
- }else{
-  clearInterval(musicTimer);
-  musicTimer=null;
- }
+ localStorage.musicOn=musicOn?"1":"0";
+ syncMusic();
  updateMusicButtons();
+}
+
+function syncMusic(){
+ const game=document.getElementById("game");
+ const shouldPlay=musicOn&&!document.hidden&&game&&!game.classList.contains("hidden");
+
+ if(shouldPlay){
+  if(!musicTimer){
+   try{
+    audioContext=audioContext||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioContext.state==="suspended")audioContext.resume();
+
+    musicStep=0;
+    const melody=[392,494,587,659,587,494,440,523,659,784,659,587,523,494,440,523];
+    const bass=[196,196,220,220,174,174,196,196];
+
+    musicTimer=setInterval(()=>{
+     if(!musicOn||document.hidden)return;
+     const note=melody[musicStep%melody.length];
+     sound(note,.22);
+     if(musicStep%2===0)sound(bass[Math.floor(musicStep/2)%bass.length],.28);
+     musicStep++;
+    },280);
+   }catch(e){}
+  }
+ }else{
+  if(musicTimer){
+   clearInterval(musicTimer);
+   musicTimer=null;
+  }
+  if(audioContext&&audioContext.state==="running"){
+   audioContext.suspend().catch(()=>{});
+  }
+ }
 }
 
 function updateMusicButtons(){
@@ -379,6 +404,7 @@ function hideScreens(){
  ["home","levels","game","shop","leaderboard"].forEach(id=>{
   document.getElementById(id).classList.add("hidden");
  });
+ syncMusic();
 }
 
 function renderLevels(){
@@ -401,34 +427,50 @@ function playGame(){
  hideScreens();
  document.getElementById("game").classList.remove("hidden");
  start();
+ syncMusic();
 }
 
 function start(){
- let count=Math.min(3+Math.floor((level-1)/3),6);
- let balls=[];
- for(let c=0;c<count;c++){
-  for(let i=0;i<4;i++)balls.push(c);
- }
+ const count=Math.min(3+Math.floor((level-1)/3),6);
 
- // Acak dengan gerakan legal dari kondisi selesai.
- // Ini menjaga puzzle tetap dapat diselesaikan.
- tubes=[];
- for(let i=0;i<count;i++)tubes.push([0,0,0,0]);
- tubes=[];
- for(let i=0;i<count;i++)tubes.push([c=i]);
- // Bangun ulang tabung yang benar.
+ // Tantangan bertambah bertahap sampai level 100.
+ const shuffleSteps=Math.min(260,20+level*2+Math.floor(level/5)*3);
+
+ // Mulai dari susunan selesai agar puzzle tetap dapat diselesaikan.
  tubes=[];
  for(let i=0;i<count;i++)tubes.push(Array(4).fill(i));
  tubes.push([],[]);
 
- // Acak menggunakan gerakan legal.
- for(let n=0;n<Math.max(15,count*12);n++){
-  const from=Math.floor(Math.random()*count);
-  const to=Math.floor(Math.random()*(count+2));
-  if(from!==to&&tubes[from].length&&tubes[to].length<4&&
-    (!tubes[to].length||tubes[to][tubes[to].length-1]===tubes[from][tubes[from].length-1])){
-   tubes[to].push(tubes[from].pop());
+ let previous=null;
+
+ for(let n=0;n<shuffleSteps;n++){
+  const choices=[];
+
+  for(let from=0;from<tubes.length;from++){
+   if(!tubes[from].length)continue;
+
+   const color=tubes[from][tubes[from].length-1];
+   let run=0;
+   for(let k=tubes[from].length-1;k>=0&&tubes[from][k]===color;k--)run++;
+
+   for(let to=0;to<tubes.length;to++){
+    if(from===to||tubes[to].length>=4)continue;
+    if(tubes[to].length&&tubes[to][tubes[to].length-1]!==color)continue;
+    if(previous&&previous.from===to&&previous.to===from)continue;
+
+    const space=4-tubes[to].length;
+    const amount=Math.min(run,space);
+    if(amount>0)choices.push({from,to,amount});
+   }
   }
+
+  if(!choices.length)break;
+
+  const move=choices[Math.floor(Math.random()*choices.length)];
+  for(let k=0;k<move.amount;k++){
+   tubes[move.to].push(tubes[move.from].pop());
+  }
+  previous=move;
  }
 
  moves=0;
@@ -436,7 +478,7 @@ function start(){
  history=[];
  completed=false;
  document.getElementById("winArea").classList.add("hidden");
- msg("Pilih tabung asal lalu tabung tujuan.");
+ msg("Level "+level+" dimulai. Tantangan: "+count+" warna!");
  render();
 }
 
@@ -595,6 +637,8 @@ function watchAd(){
 function msg(t){
  document.getElementById("message").textContent=t;
 }
+
+document.addEventListener("visibilitychange",syncMusic);
 
 updateInfo();
 updateMusicButtons();
