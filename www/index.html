@@ -836,7 +836,7 @@ function syncMusic(){
  const homeVisible=home&&!home.classList.contains("hidden");
  const gameVisible=game&&!game.classList.contains("hidden");
 
- const shouldPlay=musicOn&&!document.hidden&&(homeVisible||gameVisible);
+ const shouldPlay=musicOn&&!document.hidden;
 
  if(shouldPlay){
   if(!musicTimer){
