@@ -50,6 +50,19 @@ button{
 button:active{transform:scale(.96)}
 .primary{background:#75e0c1;color:#10231f}
 .level-btn{width:55px;height:48px}
+.level-grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(48px,1fr));
+ gap:5px;
+ max-width:440px;
+ margin:15px auto;
+}
+.level-grid .level-btn{
+ width:100%;
+ min-width:0;
+ margin:0;
+ padding:10px 2px;
+}
 .locked{opacity:.35}
 #message{color:#aabbd0;min-height:25px;margin:15px}
 .hidden{display:none!important}
@@ -166,7 +179,92 @@ body.theme-neon button.primary{
  background:#ff62e8;color:#210d36;
 }
 
+/* TIMED CHALLENGE */
+.timed-timer{
+ margin:12px auto;
+ padding:13px;
+ max-width:320px;
+ border:1px solid #ffd166;
+ border-radius:14px;
+ background:linear-gradient(120deg,#49351c,#263951);
+ color:#ffd166;
+ font-size:18px;
+ font-weight:bold;
+ text-align:center;
+}
+#timedClock{
+ font-size:24px;
+ font-variant-numeric:tabular-nums;
+}
+#timedFailArea{
+ margin:20px auto;
+ padding:20px;
+ border:1px solid #ff657a;
+ border-radius:18px;
+ background:linear-gradient(145deg,#542b3b,#1b293b);
+}
+
+/* COLOR DROP 8.0 SKINS */
+.ball.skin-glass{
+ filter:brightness(1.25) saturate(.85);
+ box-shadow:inset -5px -5px 9px #0005,
+ inset 4px 4px 8px #ffffffbb,
+ 0 0 9px #ffffff66;
+}
+.ball.skin-gold{
+ background:linear-gradient(135deg,#fff3a0,#d69a20,#fff0a0)!important;
+ box-shadow:inset -4px -4px 7px #754600,
+ inset 3px 3px 6px #fff8,
+ 0 0 9px #ffd16699;
+}
+.ball.skin-neon{
+ filter:saturate(1.5) brightness(1.2);
+ box-shadow:0 0 8px currentColor,
+ inset 3px 3px 6px #fff9;
+}
+.tube.tube-crystal{
+ background:linear-gradient(90deg,#d8f6ff55,#ffffff18,#b9edff55);
+ border-color:#b9edff;
+ box-shadow:inset 0 0 18px #b9edff55,0 0 12px #b9edff55;
+}
+.tube.tube-gold{
+ background:linear-gradient(90deg,#8a641c,#f8d878,#8a641c);
+ border-color:#ffdf79;
+}
+.tube.tube-neon{
+ background:#17102d;
+ border-color:#55f6ff;
+ box-shadow:0 0 15px #55f6ff88,inset 0 0 12px #55f6ff33;
+}
+
 #themeButton{min-width:180px}
+.chest-icon{
+ font-size:90px;
+ margin:20px auto;
+ filter:drop-shadow(0 0 15px #ffd16688);
+ animation:chestFloat 2s ease-in-out infinite;
+}
+@keyframes chestFloat{
+ 0%,100%{transform:translateY(0)}
+ 50%{transform:translateY(-9px)}
+}
+#chestButton:disabled{
+ opacity:.5;
+ cursor:not-allowed;
+ transform:none;
+}
+.mission-card{
+ background:#263951;
+ padding:12px;
+ border-radius:12px;
+ margin:10px auto;
+ max-width:440px;
+ text-align:left;
+}
+.mission-card p{margin:7px 0}
+.mission-card button{margin-top:5px}
+body.theme-classic .mission-card{background:#c7dced;color:#172538}
+body.theme-neon .mission-card{background:#30204e;border:1px solid #a84cff}
 .particle{
  position:fixed;width:9px;height:9px;border-radius:50%;
  pointer-events:none;z-index:9999;
@@ -214,9 +312,13 @@ body.theme-neon button.primary{
  <br>
  <button onclick="showLevels()">🎯 PILIH LEVEL</button>
  <button onclick="showShop()">🛒 TOKO KOIN</button>
+ <button onclick="showSkins()">🎨 KOLEKSI SKIN</button>
+ <button onclick="showChest()">🎁 REWARD CHEST</button>
  <button onclick="showLeaderboard()">🏆 LEADERBOARD</button>
  <button onclick="changePlayerName()">👤 GANTI NAMA</button>
  <button onclick="daily()">🎁 HADIAH HARIAN</button>
+ <button onclick="showMissions()">🎯 MISI & ACHIEVEMENT</button>
+ <button class="primary" onclick="playTimedChallenge()">⏱️ TIMED CHALLENGE</button>
  <br>
  <button id="themeButton" onclick="cycleTheme()">🎨 Tema: Gelap</button>
  <br>
@@ -253,8 +355,41 @@ body.theme-neon button.primary{
  <button onclick="showHome()">⬅ Kembali</button>
 </section>
 
+<!-- REWARD CHEST -->
+<section id="chest" class="panel hidden">
+ <h2>🎁 DAILY TREASURE CHEST</h2>
+ <div class="chest-icon" id="chestIcon">🎁</div>
+ <p id="chestMessage">Peti hadiah menunggumu!</p>
+ <button class="primary" id="chestButton" onclick="claimChest()">
+  BUKA PETI HADIAH
+ </button>
+ <p class="small">Hadiah 25–100 koin • Reset setiap 24 jam</p>
+ <button onclick="showHome()">⬅ Kembali</button>
+</section>
+
+<!-- KOLEKSI SKIN -->
+<section id="skins" class="panel hidden">
+ <h2>🎨 KOLEKSI SKIN</h2>
+ <h3>Skin Bola</h3>
+ <div id="ballSkinList"></div>
+ <h3>Skin Tabung</h3>
+ <div id="tubeSkinList"></div>
+ <p id="skinMessage"></p>
+ <button onclick="showHome()">⬅ Kembali</button>
+</section>
+
+<!-- MISI DAN ACHIEVEMENT -->
+<section id="missions" class="panel hidden">
+ <h2>🎯 MISI HARIAN</h2>
+ <div id="missionList"></div>
+ <h2>🏆 ACHIEVEMENTS</h2>
+ <div id="achievementList"></div>
+ <button onclick="showHome()">⬅ Kembali</button>
+</section>
+
 <!-- AREA PERMAINAN -->
 <section id="game" class="hidden">
+ <div id="timedTimer" class="timed-timer hidden">⏱️ SISA WAKTU: <b id="timedClock">03:00</b></div>
  <div id="board"></div>
  <div id="message">Pilih tabung asal lalu tabung tujuan.</div>
 
@@ -275,6 +410,12 @@ body.theme-neon button.primary{
   <p id="starMessage">Bintang level berhasil diperoleh!</p>
   <button class="primary" onclick="nextLevel()">LEVEL BERIKUTNYA ➜</button>
  </div>
+ <div id="timedFailArea" class="hidden">
+  <h2>⏰ WAKTU HABIS!</h2>
+  <p>Tantangan belum berhasil diselesaikan.</p>
+  <button class="primary" onclick="restart()">🔄 COBA LAGI</button>
+  <button onclick="showHome()">🏠 MENU UTAMA</button>
+ </div>
 </section>
 
 <script>
@@ -283,8 +424,8 @@ const colors=[
  "#9b8cff","#65d6a6","#ff9f50"
 ];
 
-let level=+(localStorage.level||1);
-let unlocked=+(localStorage.unlocked||1);
+let level=Math.min(1000,Math.max(1,+(localStorage.level||1)));
+let unlocked=Math.min(1000,Math.max(1,+(localStorage.unlocked||1)));
 let coins=+(localStorage.coins||0);
 let hints=+(localStorage.hints||0);
 let levelStars={};
@@ -303,6 +444,345 @@ let tubes=[];
 let selected=-1;
 let history=[];
 let completed=false;
+
+// TIMED CHALLENGE
+let timedChallenge=false;
+let timedTimer=null;
+let timedSeconds=180;
+let timedBonusPaid=false;
+
+function stopTimedTimer(){
+ if(timedTimer!==null){
+  clearInterval(timedTimer);
+  timedTimer=null;
+ }
+}
+
+function updateTimedClock(){
+ const el=document.getElementById("timedClock");
+ if(!el)return;
+ const m=Math.floor(timedSeconds/60);
+ const sec=timedSeconds%60;
+ el.textContent=String(m).padStart(2,"0")+":"+
+  String(sec).padStart(2,"0");
+}
+
+function startTimedTimer(){
+ stopTimedTimer();
+ timedSeconds=180;
+ updateTimedClock();
+ document.getElementById("timedTimer").classList.remove("hidden");
+ timedTimer=setInterval(()=>{
+  timedSeconds--;
+  updateTimedClock();
+  if(timedSeconds<=0){
+   stopTimedTimer();
+   completed=true;
+   document.getElementById("winArea").classList.add("hidden");
+   document.getElementById("timedFailArea").classList.remove("hidden");
+   msg("Waktu habis! Coba tantangan lagi.");
+  }
+ },1000);
+}
+
+function playTimedChallenge(){
+ hideScreens();
+ timedChallenge=true;
+ timedBonusPaid=false;
+ document.getElementById("game").classList.remove("hidden");
+ start();
+ document.getElementById("timedFailArea").classList.add("hidden");
+ startTimedTimer();
+ syncMusic();
+}
+
+const ballSkins=[
+ {id:"classic",name:"Classic",cost:0},
+ {id:"glass",name:"Glass",cost:100},
+ {id:"gold",name:"Gold",cost:250},
+ {id:"neon",name:"Neon",cost:400}
+];
+
+const tubeSkins=[
+ {id:"classic",name:"Classic",cost:0},
+ {id:"crystal",name:"Crystal",cost:150},
+ {id:"gold",name:"Gold",cost:300},
+ {id:"neon",name:"Neon",cost:450}
+];
+
+let ownedBallSkins=["classic"];
+let ownedTubeSkins=["classic"];
+let activeBallSkin="classic";
+let activeTubeSkin="classic";
+
+try {
+ ownedBallSkins=JSON.parse(localStorage.ownedBallSkins||'["classic"]');
+ ownedTubeSkins=JSON.parse(localStorage.ownedTubeSkins||'["classic"]');
+ activeBallSkin=localStorage.activeBallSkin||"classic";
+ activeTubeSkin=localStorage.activeTubeSkin||"classic";
+} catch(e) {}
+
+if(!Array.isArray(ownedBallSkins))ownedBallSkins=["classic"];
+if(!Array.isArray(ownedTubeSkins))ownedTubeSkins=["classic"];
+if(!ownedBallSkins.includes("classic"))ownedBallSkins.push("classic");
+if(!ownedTubeSkins.includes("classic"))ownedTubeSkins.push("classic");
+
+function saveSkins(){
+ localStorage.ownedBallSkins=JSON.stringify(ownedBallSkins);
+ localStorage.ownedTubeSkins=JSON.stringify(ownedTubeSkins);
+ localStorage.activeBallSkin=activeBallSkin;
+ localStorage.activeTubeSkin=activeTubeSkin;
+}
+
+const CHEST_COOLDOWN=24*60*60*1000;
+
+function showChest(){
+ hideScreens();
+ document.getElementById("chest").classList.remove("hidden");
+ updateChestUI();
+}
+
+function updateChestUI(){
+ const last=+(localStorage.lastChestClaim||0);
+ const remaining=CHEST_COOLDOWN-(Date.now()-last);
+ const button=document.getElementById("chestButton");
+ const message=document.getElementById("chestMessage");
+ const icon=document.getElementById("chestIcon");
+
+ if(remaining<=0){
+  button.disabled=false;
+  button.textContent="🎁 BUKA PETI HADIAH";
+  message.textContent="Peti hadiah siap dibuka!";
+  icon.textContent="🎁";
+ }else{
+  const hours=Math.floor(remaining/3600000);
+  const minutes=Math.floor((remaining%3600000)/60000);
+  const seconds=Math.floor((remaining%60000)/1000);
+  button.disabled=true;
+  button.textContent="PETI BELUM TERSEDIA";
+  message.textContent="Hadiah berikutnya dalam "+
+   hours+" jam "+minutes+" menit "+seconds+" detik.";
+  icon.textContent="🔒";
+ }
+}
+
+function claimChest(){
+ const last=+(localStorage.lastChestClaim||0);
+ if(Date.now()-last<CHEST_COOLDOWN){
+  updateChestUI();
+  return;
+ }
+
+ const reward=25+Math.floor(Math.random()*76);
+
+ // Catat waktu klaim sebelum memberikan hadiah.
+ localStorage.lastChestClaim=String(Date.now());
+ coins+=reward;
+ save();
+
+ document.getElementById("chestIcon").textContent="💰";
+ document.getElementById("chestMessage").textContent=
+  "Selamat! Kamu mendapatkan "+reward+" koin!";
+ sound(850,.3);
+ updateChestUI();
+}
+
+function showSkins(){
+ hideScreens();
+ document.getElementById("skins").classList.remove("hidden");
+ renderSkins();
+}
+
+function renderSkins(){
+ renderSkinCategory("ballSkinList",ballSkins,ownedBallSkins,
+  activeBallSkin,"ball");
+ renderSkinCategory("tubeSkinList",tubeSkins,ownedTubeSkins,
+  activeTubeSkin,"tube");
+}
+
+function renderSkinCategory(containerId,items,owned,active,type){
+ const box=document.getElementById(containerId);
+ box.innerHTML="";
+
+ items.forEach(item=>{
+  const row=document.createElement("div");
+  row.className="mission-card";
+
+  const title=document.createElement("b");
+  title.textContent=item.name+
+   (active===item.id?" • Dipakai":"");
+
+  const button=document.createElement("button");
+  const isOwned=owned.includes(item.id);
+
+  button.textContent=active===item.id?"Sedang dipakai":
+   isOwned?"Gunakan":item.cost+" 🪙";
+
+  button.onclick=()=>{
+   if(!isOwned){
+    if(coins<item.cost){
+     document.getElementById("skinMessage").textContent=
+      "Koin tidak cukup untuk membeli skin ini.";
+     return;
+    }
+    coins-=item.cost;
+    owned.push(item.id);
+    save();
+   }
+
+   if(type==="ball")activeBallSkin=item.id;
+   else activeTubeSkin=item.id;
+
+   saveSkins();
+   renderSkins();
+   applySkins();
+   sound(700);
+   document.getElementById("skinMessage").textContent=
+    "Skin "+item.name+" berhasil dipilih!";
+  };
+
+  row.append(title,button);
+  box.appendChild(row);
+ });
+}
+
+function applySkins(){
+ document.querySelectorAll(".ball").forEach(ball=>{
+  ball.classList.remove("skin-glass","skin-gold","skin-neon");
+  if(activeBallSkin!=="classic")
+   ball.classList.add("skin-"+activeBallSkin);
+ });
+
+ document.querySelectorAll(".tube").forEach(tube=>{
+  tube.classList.remove("tube-crystal","tube-gold","tube-neon");
+  if(activeTubeSkin!=="classic")
+   tube.classList.add("tube-"+activeTubeSkin);
+});
+
+saveSkins();
+}
+
+const missionDefaults = [
+ {id:"levels",name:"Selesaikan 3 level",target:3,reward:50},
+ {id:"moves",name:"Lakukan 30 langkah",target:30,reward:30},
+ {id:"stars",name:"Kumpulkan 5 bintang",target:5,reward:50}
+];
+
+const achievementDefaults = [
+ {id:"level1",name:"Pemula",desc:"Selesaikan 1 level",target:1,type:"levels",reward:25},
+ {id:"level5",name:"Petualang",desc:"Selesaikan 5 level",target:5,type:"levels",reward:50},
+ {id:"level10",name:"Pemain Hebat",desc:"Selesaikan 10 level",target:10,type:"levels",reward:100},
+ {id:"level25",name:"Master Puzzle",desc:"Selesaikan 25 level",target:25,type:"levels",reward:250},
+ {id:"stars10",name:"Pemburu Bintang",desc:"Kumpulkan 10 bintang",target:10,type:"stars",reward:100},
+ {id:"stars50",name:"Kolektor Bintang",desc:"Kumpulkan 50 bintang",target:50,type:"stars",reward:300},
+ {id:"moves100",name:"Pantang Menyerah",desc:"Lakukan 100 langkah",target:100,type:"moves",reward:100}
+];
+
+let missionData={date:"",progress:{},claimed:[]};
+let achievementData={levels:0,moves:0,stars:0,unlocked:[]};
+
+try {
+ missionData=JSON.parse(localStorage.missionData||"null")||missionData;
+ achievementData=JSON.parse(localStorage.achievementData||"null")||achievementData;
+} catch(e) {}
+
+function saveMissionData(){
+ localStorage.missionData=JSON.stringify(missionData);
+ localStorage.achievementData=JSON.stringify(achievementData);
+}
+
+function resetDailyMissions(){
+ const today=new Date().toDateString();
+ if(missionData.date!==today){
+  missionData={date:today,progress:{},claimed:[]};
+  saveMissionData();
+ }
+}
+
+function addMissionProgress(type,amount=1){
+ resetDailyMissions();
+ missionData.progress[type]=(missionData.progress[type]||0)+amount;
+ saveMissionData();
+ updateMissionsUI();
+}
+
+function updateAchievements(type,amount=1){
+ achievementData[type]=(achievementData[type]||0)+amount;
+
+ achievementDefaults.forEach(a=>{
+  if(a.type===type &&
+     achievementData[type]>=a.target &&
+     !achievementData.unlocked.includes(a.id)){
+   achievementData.unlocked.push(a.id);
+   coins+=a.reward;
+   msg("🏆 Achievement "+a.name+"! +"+a.reward+" koin");
+  }
+ });
+
+ saveMissionData();
+ save();
+ updateMissionsUI();
+}
+
+function showMissions(){
+ hideScreens();
+ document.getElementById("missions").classList.remove("hidden");
+ resetDailyMissions();
+ updateMissionsUI();
+}
+
+function updateMissionsUI(){
+ const ml=document.getElementById("missionList");
+ const al=document.getElementById("achievementList");
+ if(!ml||!al)return;
+
+ resetDailyMissions();
+ ml.innerHTML="";
+ missionDefaults.forEach(m=>{
+  const progress=Math.min(m.target,missionData.progress[m.id]||0);
+  const claimed=missionData.claimed.includes(m.id);
+  const row=document.createElement("div");
+  row.className="mission-card";
+
+  const title=document.createElement("b");
+  title.textContent=m.name;
+  const detail=document.createElement("p");
+  detail.textContent=progress+"/"+m.target+" • Hadiah "+m.reward+" koin";
+  const btn=document.createElement("button");
+
+  btn.textContent=claimed?"Sudah diklaim":
+   progress>=m.target?"🎁 Klaim hadiah":"Belum selesai";
+  btn.disabled=claimed||progress<m.target;
+  btn.onclick=()=>{
+   if(missionData.claimed.includes(m.id))return;
+   missionData.claimed.push(m.id);
+   coins+=m.reward;
+   saveMissionData();
+   save();
+   updateMissionsUI();
+   sound(750);
+   msg("Misi selesai! +"+m.reward+" koin");
+  };
+
+  row.append(title,detail,btn);
+  ml.appendChild(row);
+ });
+
+ al.innerHTML="";
+ achievementDefaults.forEach(a=>{
+  const done=achievementData.unlocked.includes(a.id);
+  const row=document.createElement("div");
+  row.className="mission-card";
+  const title=document.createElement("b");
+  title.textContent=(done?"🏆 ":"🔒 ")+a.name;
+  const detail=document.createElement("p");
+  detail.textContent=a.desc+" • Hadiah "+a.reward+" koin";
+  const status=document.createElement("span");
+  status.textContent=done?"Selesai":"Belum terbuka";
+  row.append(title,detail,status);
+  al.appendChild(row);
+ });
+}
 
 let audioContext=null;
 let musicOn=localStorage.musicOn==="1";
@@ -483,16 +963,37 @@ function showLevels(){
 }
 
 function hideScreens(){
- ["home","levels","game","shop","leaderboard"].forEach(id=>{
+ stopTimedTimer();
+ document.getElementById("timedTimer").classList.add("hidden");
+ ["home","levels","game","shop","leaderboard","missions","skins","chest"].forEach(id=>{
   document.getElementById(id).classList.add("hidden");
  });
  syncMusic();
 }
 
+let levelPage=0;
+const LEVELS_PER_PAGE=100;
+const MAX_LEVELS=1000;
+
 function renderLevels(){
  const list=document.getElementById("levelList");
  list.innerHTML="";
- for(let i=1;i<=100;i++){
+
+ const totalPages=Math.ceil(MAX_LEVELS/LEVELS_PER_PAGE);
+ levelPage=Math.max(0,Math.min(levelPage,totalPages-1));
+
+ const info=document.createElement("p");
+ info.textContent="Halaman "+(levelPage+1)+" dari "+totalPages+
+  " • Level terbuka: "+Math.min(unlocked,MAX_LEVELS)+"/"+MAX_LEVELS;
+ list.appendChild(info);
+
+ const grid=document.createElement("div");
+ grid.className="level-grid";
+
+ const first=levelPage*LEVELS_PER_PAGE+1;
+ const last=Math.min(first+LEVELS_PER_PAGE-1,MAX_LEVELS);
+
+ for(let i=first;i<=last;i++){
   const btn=document.createElement("button");
   btn.className="level-btn"+(i>unlocked?" locked":"");
   btn.textContent=i>unlocked?"🔒":i;
@@ -501,12 +1002,38 @@ function renderLevels(){
    level=i;
    playGame();
   };
-  list.appendChild(btn);
+  grid.appendChild(btn);
  }
+ list.appendChild(grid);
+
+ const nav=document.createElement("div");
+ nav.className="actions";
+
+ const prev=document.createElement("button");
+ prev.textContent="⬅ Sebelumnya";
+ prev.disabled=levelPage===0;
+ prev.onclick=()=>{
+  levelPage--;
+  renderLevels();
+ };
+
+ const next=document.createElement("button");
+ next.textContent="Berikutnya ➡";
+ next.disabled=levelPage>=totalPages-1;
+ next.onclick=()=>{
+  levelPage++;
+  renderLevels();
+ };
+
+ nav.append(prev,next);
+ list.appendChild(nav);
 }
 
 function playGame(){
  hideScreens();
+ timedChallenge=false;
+ timedBonusPaid=false;
+ document.getElementById("timedFailArea").classList.add("hidden");
  document.getElementById("game").classList.remove("hidden");
  start();
  syncMusic();
@@ -563,6 +1090,7 @@ function start(){
  history=[];
  completed=false;
  document.getElementById("winArea").classList.add("hidden");
+ document.getElementById("timedFailArea").classList.add("hidden");
  msg("Level "+level+" dimulai. Tantangan: "+count+" warna!");
  render();
 }
@@ -586,6 +1114,7 @@ function render(){
   board.appendChild(el);
  });
  updateInfo();
+ applySkins();
 }
 
 function tap(i){
@@ -614,6 +1143,8 @@ function tap(i){
   history.push(JSON.stringify(tubes));
   to.push(from.pop());
   moves++;
+  addMissionProgress("moves");
+  updateAchievements("moves");
   selected=-1;
   sound(650,.12);
   render();
@@ -621,6 +1152,13 @@ function tap(i){
 
   if(checkWin()){
    completed=true;
+   if(timedChallenge){
+    stopTimedTimer();
+    if(!timedBonusPaid){
+     coins+=100;
+     timedBonusPaid=true;
+    }
+   }
    const earned=calculateStars();
    const previous=+(levelStars[level]||0);
    levelStars[level]=Math.max(previous,earned);
@@ -636,10 +1174,16 @@ function tap(i){
    document.getElementById("starMessage").textContent=
     "Kamu mendapat "+earned+" bintang! Rekor level: "+levelStars[level];
    recordScore(earned);
+   addMissionProgress("levels");
+   addMissionProgress("stars",earned);
+   updateAchievements("levels");
+   updateAchievements("stars",earned);
 
    celebrateWin();
    sound(800,.3);
-   msg("Hebat! Hadiah 10 koin + bonus "+bonusCoins+" koin!");
+   msg(timedChallenge
+    ?"TANTANGAN BERHASIL! Bonus 100 koin ditambahkan!"
+    :"Hebat! Hadiah 10 koin + bonus "+bonusCoins+" koin!");
    document.getElementById("winArea").classList.remove("hidden");
   }
  }else{
@@ -674,6 +1218,7 @@ function undo(){
 
 function restart(){
  start();
+ if(timedChallenge)startTimedTimer();
  sound(300);
  msg("Permainan dimulai ulang.");
 }
@@ -713,6 +1258,12 @@ function daily(){
 
 function nextLevel(){
  if(!completed)return msg("Selesaikan level ini terlebih dahulu.");
+ if(timedChallenge){
+  timedChallenge=false;
+  showHome();
+  msg("Tantangan waktu selesai. Selamat!");
+  return;
+ }
  level++;
  save();
  playGame();
@@ -785,6 +1336,8 @@ function celebrateWin(){
 }
 
 applyTheme();
+resetDailyMissions();
+updateMissionsUI();
 updateInfo();
 updateMusicButtons();
 showHome();
