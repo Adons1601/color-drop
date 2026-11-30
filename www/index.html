@@ -277,8 +277,13 @@ function toggleMusic(){
 }
 
 function syncMusic(){
+ const home=document.getElementById("home");
  const game=document.getElementById("game");
- const shouldPlay=musicOn&&!document.hidden&&game&&!game.classList.contains("hidden");
+
+ const homeVisible=home&&!home.classList.contains("hidden");
+ const gameVisible=game&&!game.classList.contains("hidden");
+
+ const shouldPlay=musicOn&&!document.hidden&&(homeVisible||gameVisible);
 
  if(shouldPlay){
   if(!musicTimer){
@@ -286,18 +291,21 @@ function syncMusic(){
     audioContext=audioContext||new (window.AudioContext||window.webkitAudioContext)();
     if(audioContext.state==="suspended")audioContext.resume();
 
-    musicStep=0;
-    const melody=[392,494,587,659,587,494,440,523,659,784,659,587,523,494,440,523];
+    const melody=[392,494,587,659,784,659,587,494,
+                  440,523,659,784,880,784,659,523];
     const bass=[196,196,220,220,174,174,196,196];
 
     musicTimer=setInterval(()=>{
      if(!musicOn||document.hidden)return;
-     const note=melody[musicStep%melody.length];
-     sound(note,.22);
-     if(musicStep%2===0)sound(bass[Math.floor(musicStep/2)%bass.length],.28);
+     sound(melody[musicStep%melody.length],.22);
+     if(musicStep%2===0){
+      sound(bass[Math.floor(musicStep/2)%bass.length],.25);
+     }
      musicStep++;
-    },280);
+    },260);
    }catch(e){}
+  }else if(audioContext&&audioContext.state==="suspended"){
+   audioContext.resume();
   }
  }else{
   if(musicTimer){
@@ -372,6 +380,7 @@ function recordScore(stars){
 function showHome(){
  hideScreens();
  document.getElementById("home").classList.remove("hidden");
+ syncMusic();
 }
 
 function showShop(){
@@ -433,14 +442,15 @@ function playGame(){
 function start(){
  const count=Math.min(3+Math.floor((level-1)/3),6);
 
- // Tantangan bertambah bertahap sampai level 100.
- const shuffleSteps=Math.min(260,20+level*2+Math.floor(level/5)*3);
+ // Kesulitan meningkat sampai level 100.
+ const shuffleSteps=Math.min(500,50+level*4);
 
- // Mulai dari susunan selesai agar puzzle tetap dapat diselesaikan.
+ // Mulai dari kondisi selesai.
  tubes=[];
  for(let i=0;i<count;i++)tubes.push(Array(4).fill(i));
  tubes.push([],[]);
 
+ // Reverse scramble: setiap langkah memiliki gerakan solusi.
  let previous=null;
 
  for(let n=0;n<shuffleSteps;n++){
@@ -450,26 +460,28 @@ function start(){
    if(!tubes[from].length)continue;
 
    const color=tubes[from][tubes[from].length-1];
-   let run=0;
-   for(let k=tubes[from].length-1;k>=0&&tubes[from][k]===color;k--)run++;
 
    for(let to=0;to<tubes.length;to++){
     if(from===to||tubes[to].length>=4)continue;
-    if(tubes[to].length&&tubes[to][tubes[to].length-1]!==color)continue;
+
+    // Gerakan kebalikan: pindahkan bola ke warna berbeda.
+    if(tubes[to].length &&
+       tubes[to][tubes[to].length-1]===color)continue;
+
     if(previous&&previous.from===to&&previous.to===from)continue;
 
-    const space=4-tubes[to].length;
-    const amount=Math.min(run,space);
-    if(amount>0)choices.push({from,to,amount});
+    choices.push({from,to});
    }
   }
 
   if(!choices.length)break;
 
-  const move=choices[Math.floor(Math.random()*choices.length)];
-  for(let k=0;k<move.amount;k++){
-   tubes[move.to].push(tubes[move.from].pop());
-  }
+  // Utamakan tabung yang sudah berisi warna lain.
+  const mixed=choices.filter(m=>tubes[m.to].length>0);
+  const pool=mixed.length&&Math.random()<0.8?mixed:choices;
+  const move=pool[Math.floor(Math.random()*pool.length)];
+
+  tubes[move.to].push(tubes[move.from].pop());
   previous=move;
  }
 
