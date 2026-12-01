@@ -1,3 +1,4 @@
+
 name: Build Color Drop Android
 
 'on':
@@ -56,7 +57,9 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
+
           mkdir -p "$HOME/.gradle"
+
           {
             echo "COLOR_DROP_STORE_FILE=$RUNNER_TEMP/color-drop-release.jks"
             echo "COLOR_DROP_STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
@@ -64,25 +67,45 @@ jobs:
             echo "COLOR_DROP_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$HOME/.gradle/gradle.properties"
 
-      - name: Build APK and AAB
+          echo "Signing properties configured."
+
+      - name: Check signing configuration
+        run: |
+          test -f "$HOME/.gradle/gradle.properties"
+          test -f "$RUNNER_TEMP/color-drop-release.jks"
+          echo "Keystore file exists."
+
+      - name: Build Android APK and AAB
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease bundleRelease
-      
+
+          ./gradlew \
+            -PCOLOR_DROP_STORE_FILE="$RUNNER_TEMP/color-drop-release.jks" \
+            -PCOLOR_DROP_STORE_PASSWORD="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+            -PCOLOR_DROP_KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}" \
+            -PCOLOR_DROP_KEY_PASSWORD="${{ secrets.ANDROID_KEY_PASSWORD }}" \
+            assembleDebug assembleRelease bundleRelease
+
       - name: Verify Release APK
         run: |
-          echo "=== Daftar APK Release ==="
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+
+          echo "=== Release APK ==="
           ls -lah android/app/build/outputs/apk/release/
-          echo "=== Signing Report ==="
-          cd android
-          ./gradlew :app:signingReport
-      
+
+          test -f "$APK"
+
+          echo "=== Verify APK Signature ==="
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+
+          echo "Release APK signature verified."
+
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
           name: Color-Drop-Signed-APK
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Release AAB
         uses: actions/upload-artifact@v4
