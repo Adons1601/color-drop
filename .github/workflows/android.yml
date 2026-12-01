@@ -69,7 +69,14 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug assembleRelease bundleRelease
-
+      - name: Verify Release APK
+        run: |
+          echo "=== Daftar APK Release ==="
+          ls -lah android/app/build/outputs/apk/release/
+          echo "=== Signing Report ==="
+          cd android
+          ./gradlew :app:signingReport
+      
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
