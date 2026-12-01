@@ -64,6 +64,38 @@ button:active{transform:scale(.96)}
  padding:10px 2px;
 }
 .locked{opacity:.35}
+
+/* COLOR DROP 9.0 - WORLD SYSTEM */
+.world-info{
+ text-align:center;
+ padding:14px;
+ margin:12px auto;
+ max-width:440px;
+ border:1px solid #7184a8;
+ border-radius:16px;
+ background:linear-gradient(135deg,#253b58,#18243b);
+}
+.world-title{
+ font-size:19px;
+ font-weight:900;
+ color:#fff;
+ margin-bottom:6px;
+}
+.world-subtitle{
+ color:#b8c9e8;
+ font-size:12px;
+}
+.level-btn.boss-level{
+ background:linear-gradient(135deg,#ff9b35,#e33b55);
+ color:white;
+ border:2px solid #ffd36a;
+ box-shadow:0 0 12px #ff8c4a88;
+ font-weight:900;
+}
+.level-btn.boss-level.locked{
+ opacity:.35;
+}
+
 #message{color:#aabbd0;min-height:25px;margin:15px}
 .hidden{display:none!important}
 .actions{display:flex;justify-content:center;flex-wrap:wrap}
@@ -397,7 +429,60 @@ body.theme-neon .mission-card{background:#30204e;border:1px solid #a84cff}
 @keyframes nameFade {from{opacity:0}to{opacity:1}}
 @keyframes namePop {from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
 
-</style>
+
+/* COLOR DROP 9.0 - COMBO SYSTEM */
+#comboToast {
+ position:fixed;z-index:99990;top:18%;left:50%;
+ transform:translate(-50%,-12px) scale(.8);
+ opacity:0;pointer-events:none;
+ padding:14px 25px;border-radius:18px;
+ color:white;text-align:center;font-weight:900;
+ font-size:22px;letter-spacing:1px;
+ background:linear-gradient(120deg,#7655ff,#13bcd5);
+ border:1px solid #ffffff66;
+ box-shadow:0 0 28px #7865ff99,0 8px 25px #0007;
+ transition:opacity .2s,transform .25s;
+}
+#comboToast.combo-show {
+ opacity:1;transform:translate(-50%,0) scale(1);
+}
+#comboToast small {
+ display:block;font-size:12px;letter-spacing:1px;
+ margin-top:5px;color:#ffffffdf;
+}
+
+
+/* COMBO TOAST - COMPACT VERSION */
+#comboToast {
+ position:fixed !important;
+ top:calc(env(safe-area-inset-top, 0px) + 8px) !important;
+ left:50% !important;
+ z-index:9999 !important;
+ width:max-content !important;
+ max-width:88vw !important;
+ box-sizing:border-box !important;
+ padding:7px 12px !important;
+ border-radius:20px !important;
+ font-size:13px !important;
+ line-height:1.25 !important;
+ text-align:center !important;
+ white-space:normal !important;
+ pointer-events:none !important;
+ opacity:0 !important;
+ transform:translateX(-50%) scale(.92) !important;
+ transition:opacity .2s ease, transform .2s ease !important;
+}
+#comboToast.combo-show {
+ opacity:1 !important;
+ transform:translateX(-50%) scale(1) !important;
+}
+#comboToast small {
+ display:block !important;
+ margin-top:2px !important;
+ font-size:10px !important;
+ line-height:1.2 !important;
+}
+\n</style>
 </head>
 <body>
 
@@ -532,22 +617,102 @@ const colors=[
  "#9b8cff","#65d6a6","#ff9f50"
 ];
 
-let level=Math.min(1000,Math.max(1,+(localStorage.level||1)));
-let unlocked=Math.min(1000,Math.max(1,+(localStorage.unlocked||1)));
-let coins=+(localStorage.coins||0);
-let hints=+(localStorage.hints||0);
+
+// Penyimpanan terpisah untuk Developer dan Pemain
+const devMode = new URLSearchParams(window.location.search).get("dev") === "1";
+const storagePrefix = devMode ? "cd_dev_" : "cd_player_";
+
+// Pindahkan data lama ke ruang Developer agar progres pengujian tetap aman
+if (devMode) {
+ Object.keys(localStorage).forEach(key => {
+  const newKey = "cd_dev_" + key;
+  if (localStorage.getItem(newKey) === null) {
+   localStorage.setItem(newKey, localStorage.getItem(key));
+  }
+ });
+}
+
+const storage = new Proxy({}, {
+ get(target, key) {
+  if (typeof key !== "string") return undefined;
+  return localStorage.getItem(storagePrefix + key);
+ },
+ set(target, key, value) {
+  localStorage.setItem(storagePrefix + key, String(value));
+  return true;
+ }
+});
+
+let level=Math.min(1000,Math.max(1,+(storage.level||1)));
+let unlocked=Math.min(1000,Math.max(1,+(storage.unlocked||1)));
+let coins=+(storage.coins||0);
+let hints=+(storage.hints||0);
 let levelStars={};
 try{
- levelStars=JSON.parse(localStorage.levelStars||"{}")||{};
+ levelStars=JSON.parse(storage.levelStars||"{}")||{};
 }catch(e){levelStars={};}
 let totalStars=Object.values(levelStars).reduce((a,b)=>a+(+b||0),0);
-let playerName=localStorage.playerName||"Pemain";
-let totalScore=+(localStorage.totalScore||0);
+let playerName=storage.playerName||"Pemain";
+let totalScore=+(storage.totalScore||0);
 let leaderboard=[];
 try{
- leaderboard=JSON.parse(localStorage.leaderboard||"[]")||[];
+ leaderboard=JSON.parse(storage.leaderboard||"[]")||[];
 }catch(e){leaderboard=[];}
 let moves=0;
+
+let comboCount=0;
+let comboBest=0;
+let comboPaid=[];
+let comboToastTimer=null;
+
+function showComboFeedback(title,detail){
+ let toast=document.getElementById("comboToast");
+ if(!toast){
+  toast=document.createElement("div");
+  toast.id="comboToast";
+  document.body.appendChild(toast);
+ }
+ toast.innerHTML=title+"<small>"+detail+"</small>";
+ toast.classList.add("combo-show");
+
+ if(comboToastTimer)clearTimeout(comboToastTimer);
+ comboToastTimer=setTimeout(()=>{
+  toast.classList.remove("combo-show");
+ },1500);
+}
+
+function registerComboMove(){
+ comboCount++;
+ comboBest=Math.max(comboBest,comboCount);
+
+ const rewards={
+  3:10,
+  5:20,
+  8:35
+ };
+
+ if(rewards[comboCount]&&!comboPaid.includes(comboCount)){
+  const reward=rewards[comboCount];
+  comboPaid.push(comboCount);
+  coins+=reward;
+  save();
+  showComboFeedback(
+   comboCount>=8?"🌟 AMAZING!":"🔥 COMBO x"+comboCount,
+   "BONUS +"+reward+" KOIN!"
+  );
+ }else if(comboCount>=2){
+  showComboFeedback(
+   "⚡ COMBO x"+comboCount,
+   "Teruskan rangkaian gerakanmu!"
+  );
+ }
+}
+
+function resetCombo(){
+ comboCount=0;
+ comboPaid=[];
+}
+
 let tubes=[];
 let selected=-1;
 let history=[];
@@ -624,10 +789,10 @@ let activeBallSkin="classic";
 let activeTubeSkin="classic";
 
 try {
- ownedBallSkins=JSON.parse(localStorage.ownedBallSkins||'["classic"]');
- ownedTubeSkins=JSON.parse(localStorage.ownedTubeSkins||'["classic"]');
- activeBallSkin=localStorage.activeBallSkin||"classic";
- activeTubeSkin=localStorage.activeTubeSkin||"classic";
+ ownedBallSkins=JSON.parse(storage.ownedBallSkins||'["classic"]');
+ ownedTubeSkins=JSON.parse(storage.ownedTubeSkins||'["classic"]');
+ activeBallSkin=storage.activeBallSkin||"classic";
+ activeTubeSkin=storage.activeTubeSkin||"classic";
 } catch(e) {}
 
 if(!Array.isArray(ownedBallSkins))ownedBallSkins=["classic"];
@@ -636,10 +801,10 @@ if(!ownedBallSkins.includes("classic"))ownedBallSkins.push("classic");
 if(!ownedTubeSkins.includes("classic"))ownedTubeSkins.push("classic");
 
 function saveSkins(){
- localStorage.ownedBallSkins=JSON.stringify(ownedBallSkins);
- localStorage.ownedTubeSkins=JSON.stringify(ownedTubeSkins);
- localStorage.activeBallSkin=activeBallSkin;
- localStorage.activeTubeSkin=activeTubeSkin;
+ storage.ownedBallSkins=JSON.stringify(ownedBallSkins);
+ storage.ownedTubeSkins=JSON.stringify(ownedTubeSkins);
+ storage.activeBallSkin=activeBallSkin;
+ storage.activeTubeSkin=activeTubeSkin;
 }
 
 const CHEST_COOLDOWN=24*60*60*1000;
@@ -651,7 +816,7 @@ function showChest(){
 }
 
 function updateChestUI(){
- const last=+(localStorage.lastChestClaim||0);
+ const last=+(storage.lastChestClaim||0);
  const remaining=CHEST_COOLDOWN-(Date.now()-last);
  const button=document.getElementById("chestButton");
  const message=document.getElementById("chestMessage");
@@ -675,7 +840,7 @@ function updateChestUI(){
 }
 
 function claimChest(){
- const last=+(localStorage.lastChestClaim||0);
+ const last=+(storage.lastChestClaim||0);
  if(Date.now()-last<CHEST_COOLDOWN){
   updateChestUI();
   return;
@@ -684,7 +849,7 @@ function claimChest(){
  const reward=25+Math.floor(Math.random()*76);
 
  // Catat waktu klaim sebelum memberikan hadiah.
- localStorage.lastChestClaim=String(Date.now());
+ storage.lastChestClaim=String(Date.now());
  coins+=reward;
  save();
 
@@ -790,13 +955,13 @@ let missionData={date:"",progress:{},claimed:[]};
 let achievementData={levels:0,moves:0,stars:0,unlocked:[]};
 
 try {
- missionData=JSON.parse(localStorage.missionData||"null")||missionData;
- achievementData=JSON.parse(localStorage.achievementData||"null")||achievementData;
+ missionData=JSON.parse(storage.missionData||"null")||missionData;
+ achievementData=JSON.parse(storage.achievementData||"null")||achievementData;
 } catch(e) {}
 
 function saveMissionData(){
- localStorage.missionData=JSON.stringify(missionData);
- localStorage.achievementData=JSON.stringify(achievementData);
+ storage.missionData=JSON.stringify(missionData);
+ storage.achievementData=JSON.stringify(achievementData);
 }
 
 function resetDailyMissions(){
@@ -893,15 +1058,15 @@ function updateMissionsUI(){
 }
 
 let audioContext=null;
-let musicOn=localStorage.musicOn==="1";
+let musicOn=storage.musicOn==="1";
 let musicTimer=null;
 let musicStep=0;
 
 function save(){
- localStorage.level=level;
- localStorage.unlocked=unlocked;
- localStorage.coins=coins;
- localStorage.hints=hints;
+ storage.level=level;
+ storage.unlocked=unlocked;
+ storage.coins=coins;
+ storage.hints=hints;
  updateInfo();
 }
 
@@ -932,7 +1097,7 @@ function sound(freq=500,duration=.1){
 
 function toggleMusic(){
  musicOn=!musicOn;
- localStorage.musicOn=musicOn?"1":"0";
+ storage.musicOn=musicOn?"1":"0";
  syncMusic();
  updateMusicButtons();
 }
@@ -1037,7 +1202,7 @@ function changePlayerName(){
    return;
   }
   playerName=clean;
-  localStorage.playerName=playerName;
+  storage.playerName=playerName;
 
   const leaderPlayer=document.getElementById("leaderPlayer");
   if(leaderPlayer)leaderPlayer.textContent="Pemain: "+playerName;
@@ -1086,7 +1251,7 @@ function renderLeaderboard(){
 function recordScore(stars){
  const earnedScore=Math.max(50,level*100+stars*50-moves*5);
  totalScore+=earnedScore;
- localStorage.totalScore=totalScore;
+ storage.totalScore=totalScore;
  leaderboard.push({
   name:playerName,
   score:earnedScore,
@@ -1095,7 +1260,7 @@ function recordScore(stars){
  });
  leaderboard.sort((a,b)=>b.score-a.score);
  leaderboard=leaderboard.slice(0,10);
- localStorage.leaderboard=JSON.stringify(leaderboard);
+ storage.leaderboard=JSON.stringify(leaderboard);
 }
 
 function showHome(){
@@ -1144,41 +1309,80 @@ const LEVELS_PER_PAGE=100;
 const MAX_LEVELS=1000;
 
 function renderLevels(){
+
  const list=document.getElementById("levelList");
  list.innerHTML="";
 
- const totalPages=Math.ceil(MAX_LEVELS/LEVELS_PER_PAGE);
+ const worlds=[
+  {name:"Green Valley",icon:"🌿",theme:"Hutan hijau"},
+  {name:"Crystal Ocean",icon:"🌊",theme:"Laut kristal"},
+  {name:"Lava Kingdom",icon:"🔥",theme:"Kerajaan lava"},
+  {name:"Candy Land",icon:"🍬",theme:"Dunia permen"},
+  {name:"Neon City",icon:"🌆",theme:"Kota neon"},
+  {name:"Frozen World",icon:"❄️",theme:"Dunia es"},
+  {name:"Galaxy Space",icon:"🌌",theme:"Galaksi luar angkasa"},
+  {name:"Golden Desert",icon:"🏜️",theme:"Gurun emas"},
+  {name:"Shadow Realm",icon:"🌑",theme:"Dunia bayangan"},
+  {name:"Rainbow Paradise",icon:"🌈",theme:"Surga pelangi"}
+ ];
+
+ const totalPages=worlds.length;
  levelPage=Math.max(0,Math.min(levelPage,totalPages-1));
 
+ const world=worlds[levelPage];
+ const first=levelPage*LEVELS_PER_PAGE+1;
+ const last=Math.min(first+LEVELS_PER_PAGE-1,MAX_LEVELS);
+ const bossLevel=last;
+
+ const header=document.createElement("div");
+ header.className="world-info";
+
+ const title=document.createElement("div");
+ title.className="world-title";
+ title.textContent=world.icon+" WORLD "+(levelPage+1)+" - "+world.name;
+
+ const subtitle=document.createElement("div");
+ subtitle.className="world-subtitle";
+ subtitle.textContent=world.theme+" • Level "+first+"–"+last;
+
+ header.append(title,subtitle);
+ list.appendChild(header);
+
  const info=document.createElement("p");
- info.textContent="Halaman "+(levelPage+1)+" dari "+totalPages+
-  " • Level terbuka: "+Math.min(unlocked,MAX_LEVELS)+"/"+MAX_LEVELS;
+ info.textContent="Dunia "+(levelPage+1)+" dari 10 • Level terbuka: "+
+  Math.min(unlocked,MAX_LEVELS)+"/"+MAX_LEVELS;
  list.appendChild(info);
 
  const grid=document.createElement("div");
  grid.className="level-grid";
 
- const first=levelPage*LEVELS_PER_PAGE+1;
- const last=Math.min(first+LEVELS_PER_PAGE-1,MAX_LEVELS);
-
  for(let i=first;i<=last;i++){
   const btn=document.createElement("button");
-  btn.className="level-btn"+(i>unlocked?" locked":"");
-  btn.textContent=i>unlocked?"🔒":i;
-  btn.disabled=i>unlocked;
+  const isLocked=i>unlocked && !devMode;
+  const isBoss=i===bossLevel;
+
+  btn.className="level-btn"+
+   (isLocked?" locked":"")+
+   (isBoss?" boss-level":"");
+
+  btn.textContent=isLocked?"🔒":(isBoss?"👑 "+i:i);
+  btn.disabled=isLocked;
+
   btn.onclick=()=>{
    level=i;
    playGame();
   };
+
   grid.appendChild(btn);
  }
+
  list.appendChild(grid);
 
  const nav=document.createElement("div");
  nav.className="actions";
 
  const prev=document.createElement("button");
- prev.textContent="⬅ Sebelumnya";
+ prev.textContent="⬅ Dunia sebelumnya";
  prev.disabled=levelPage===0;
  prev.onclick=()=>{
   levelPage--;
@@ -1186,7 +1390,7 @@ function renderLevels(){
  };
 
  const next=document.createElement("button");
- next.textContent="Berikutnya ➡";
+ next.textContent="Dunia berikutnya ➡";
  next.disabled=levelPage>=totalPages-1;
  next.onclick=()=>{
   levelPage++;
@@ -1208,6 +1412,7 @@ function playGame(){
 }
 
 function start(){
+ resetCombo();
  const count=Math.min(3+Math.floor((level-1)/3),6);
 
  // Kesulitan meningkat sampai level 100.
@@ -1311,6 +1516,7 @@ function tap(i){
   history.push(JSON.stringify(tubes));
   to.push(from.pop());
   moves++;
+  registerComboMove();
   addMissionProgress("moves");
   updateAchievements("moves");
   selected=-1;
@@ -1328,10 +1534,14 @@ function tap(i){
     }
    }
    const earned=calculateStars();
+   if(earned===3){
+    showComboFeedback("✨ PERFECT!","3 BINTANG SEMPURNA!");
+    sound(1050,.25);
+   }
    const previous=+(levelStars[level]||0);
    levelStars[level]=Math.max(previous,earned);
    totalStars=Object.values(levelStars).reduce((a,b)=>a+(+b||0),0);
-   localStorage.levelStars=JSON.stringify(levelStars);
+   storage.levelStars=JSON.stringify(levelStars);
    const bonusCoins=earned*5;
    coins+=10+bonusCoins;
    unlocked=Math.max(unlocked,level+1);
@@ -1348,6 +1558,7 @@ function tap(i){
    updateAchievements("stars",earned);
 
    celebrateWin();
+   spawnParticles(document.getElementById("board"));
    sound(800,.3);
    msg(timedChallenge
     ?"TANTANGAN BERHASIL! Bonus 100 koin ditambahkan!"
@@ -1355,6 +1566,7 @@ function tap(i){
    document.getElementById("winArea").classList.remove("hidden");
   }
  }else{
+  resetCombo();
   sound(180,.1);
   selected=tubes[i].length?i:-1;
   render();
@@ -1416,8 +1628,8 @@ function hint(){
 
 function daily(){
  const today=new Date().toDateString();
- if(localStorage.daily===today)return msg("Hadiah hari ini sudah diambil.");
- localStorage.daily=today;
+ if(storage.daily===today)return msg("Hadiah hari ini sudah diambil.");
+ storage.daily=today;
  coins+=25;
  save();
  sound(750);
@@ -1451,7 +1663,7 @@ document.addEventListener("visibilitychange",syncMusic);
 function applyTheme(){
  const themes=["dark","classic","neon"];
  const names={dark:"Gelap",classic:"Klasik",neon:"Neon"};
- let theme=localStorage.colorDropTheme||"dark";
+ let theme=storage.colorDropTheme||"dark";
  if(!themes.includes(theme))theme="dark";
  document.body.classList.remove("theme-classic","theme-neon");
  if(theme!=="dark")document.body.classList.add("theme-"+theme);
@@ -1461,9 +1673,9 @@ function applyTheme(){
 
 function cycleTheme(){
  const themes=["dark","classic","neon"];
- let current=localStorage.colorDropTheme||"dark";
+ let current=storage.colorDropTheme||"dark";
  let index=themes.indexOf(current);
- localStorage.colorDropTheme=themes[(index+1)%themes.length];
+ storage.colorDropTheme=themes[(index+1)%themes.length];
  applyTheme();
  sound(600,.1);
 }
