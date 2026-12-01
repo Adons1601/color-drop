@@ -45,8 +45,15 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64"
-          printf "%s" "$ANDROID_KEYSTORE_BASE64" | tr -d "[:space:]" | base64 --decode > "$RUNNER_TEMP/color-drop-release.jks"
+
+          printf "%s" "$ANDROID_KEYSTORE_BASE64" \
+            | tr -d "[:space:]" \
+            | base64 --decode \
+            > "$RUNNER_TEMP/color-drop-release.jks"
+
           test -s "$RUNNER_TEMP/color-drop-release.jks"
+
+          echo "Keystore decoded successfully."
 
       - name: Configure signing properties
         env:
@@ -69,35 +76,84 @@ jobs:
 
           echo "Signing properties configured."
 
-      - name: Check signing configuration
+      - name: Apply release signing configuration
         run: |
-          test -f "$HOME/.gradle/gradle.properties"
-          test -f "$RUNNER_TEMP/color-drop-release.jks"
-          echo "Keystore file exists."
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Build Android APK and AAB
+          path = Path("android/app/build.gradle")
+          content = path.read_text()
+
+          if "signingConfigs {" not in content:
+              marker = "    buildTypes {\n        release {"
+              replacement = '''    signingConfigs {
+              release {
+                  storeFile file(project.property("COLOR_DROP_STORE_FILE"))
+                  storePassword project.property("COLOR_DROP_STORE_PASSWORD")
+                  keyAlias project.property("COLOR_DROP_KEY_ALIAS")
+                  keyPassword project.property("COLOR_DROP_KEY_PASSWORD")
+              }
+          }
+
+          buildTypes {
+              release {
+                  signingConfig signingConfigs.release'''
+
+              if marker not in content:
+                  raise SystemExit("Could not locate release build configuration.")
+
+              content = content.replace(marker, replacement, 1)
+
+          elif "signingConfig signingConfigs.release" not in content:
+              marker = "    buildTypes {\n        release {"
+
+              if marker not in content:
+                  raise SystemExit("Could not locate release build configuration.")
+
+              content = content.replace(
+                  marker,
+                  marker + "\n            signingConfig signingConfigs.release",
+                  1
+              )
+
+          path.write_text(content)
+
+          if "signingConfig signingConfigs.release" not in content:
+              raise SystemExit("Release signing configuration is missing.")
+
+          print("Release signing configuration applied.")
+          PY
+
+      - name: Build and inspect signing
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
 
           ./gradlew \
             -PCOLOR_DROP_STORE_FILE="$RUNNER_TEMP/color-drop-release.jks" \
-            -PCOLOR_DROP_STORE_PASSWORD="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
-            -PCOLOR_DROP_KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}" \
-            -PCOLOR_DROP_KEY_PASSWORD="${{ secrets.ANDROID_KEY_PASSWORD }}" \
+            -PCOLOR_DROP_STORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" \
+            -PCOLOR_DROP_KEY_ALIAS="$ANDROID_KEY_ALIAS" \
+            -PCOLOR_DROP_KEY_PASSWORD="$ANDROID_KEY_PASSWORD" \
+            :app:signingReport \
             assembleDebug assembleRelease bundleRelease
 
       - name: Verify Release APK
         run: |
           APK="android/app/build/outputs/apk/release/app-release.apk"
 
-          echo "=== Release APK ==="
+          echo "=== Release APK files ==="
           ls -lah android/app/build/outputs/apk/release/
 
           test -f "$APK"
 
-          echo "=== Verify APK Signature ==="
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          echo "=== Verify APK signature ==="
+
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" \
+            verify --verbose --print-certs "$APK"
 
           echo "Release APK signature verified."
 
@@ -118,3 +174,4 @@ jobs:
         with:
           name: Color-Drop-Debug-APK
           path: android/app/build/outputs/apk/debug/*.apk
+          
